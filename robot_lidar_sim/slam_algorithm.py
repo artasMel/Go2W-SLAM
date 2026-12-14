@@ -14,9 +14,8 @@ class SlamEstimate:
 
 
 class SlamAlgorithm:
-    def __init__(self):
-        self._mapper = OccupancyMapper()
-        self._matcher = None
+    def __init__(self, *, resolution=0.05, width=400, height=400, origin=Pose2(-10, -10)):
+        self._mapper = OccupancyMapper(resolution, width, height, origin)
         self._last_keyframe = None
         self._map_from_odom = Pose2()
 
@@ -31,12 +30,16 @@ class SlamAlgorithm:
         if not hits.any():
             return SlamEstimate(prediction)
         pose = prediction
-        if self._matcher is not None:
-            pose = self._matcher.match(
-                prediction, frame.base_from_laser.apply(rays[hits]), 0.12, 0.10
-            )
+        if self._last_keyframe is not None:
+            grid = self._mapper.grid
+            if grid.cells.size > 160_000:
+                # Include every candidate beam endpoint plus a distance-field halo.
+                radius = frame.range_max + math.hypot(frame.base_from_laser.x,
+                                                      frame.base_from_laser.y) + 1.0
+                grid = grid.window(prediction.x, prediction.y, radius)
+            pose = ScanMatcher(grid).match(prediction, frame.base_from_laser.apply(rays[hits]),
+                                           0.12, 0.10)
         self._mapper.integrate(pose @ frame.base_from_laser, rays, hits)
-        self._matcher = ScanMatcher(self._mapper.grid)
         self._map_from_odom = pose @ frame.odom_from_base.inverse()
         self._last_keyframe = frame.odom_from_base
         return SlamEstimate(pose, self._mapper.grid)

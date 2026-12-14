@@ -23,6 +23,7 @@ setup(
         'slam = robot_lidar_sim.slam_node:main',
         'localization = robot_lidar_sim.localization_node:main',
         'drive_demo = robot_lidar_sim.drive_demo:main',
+        'corridor_metrics = robot_lidar_sim.corridor_metrics:main',
         'smoke = robot_lidar_sim.smoke:main',
     ]},
 )

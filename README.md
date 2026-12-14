@@ -33,6 +33,57 @@ arena, not a navigation stack. Restart the launch for a clean simulation reset.
 For headless use, add `gui:=false rviz:=false`; the LiDAR still needs Ogre 2
 rendering (the headless launch uses EGL, including with Mesa software rendering).
 
+### Long-corridor SLAM stress test
+
+The original room is still the default (`world:=indoor`). Select the stress world
+for a 110 m straight hall (about 4.8 m of clear width), stretches with parallel
+featureless walls, four near-identical T-junctions and dead ends spaced 20 m apart,
+and a rectangular side loop that re-enters the main hall. The LiDAR range is still
+8 m. The nominal drive goes 100 m down the hall, then turns left around the loop
+and re-enters at the 70 m mark (154 m nominal total).
+
+```bash
+# GUI stress demo, including the route:
+ros2 launch robot_lidar_sim sim.launch.py world:=corridor drive_demo:=true
+```
+
+For quantitative checks, start a fresh run and start the observer before the
+driver, in three sourced terminals sharing the same ROS domain:
+
+```bash
+ros2 launch robot_lidar_sim sim.launch.py world:=corridor evaluation:=true gui:=false rviz:=false
+ros2 run robot_lidar_sim corridor_metrics
+ros2 run robot_lidar_sim drive_demo --ros-args -p use_sim_time:=true -p route:=corridor
+```
+
+The route counts wheel distance and aligns its heading to LiDAR side walls after
+turns. It does not use SLAM or ground truth. The front guard suppresses forward
+motion when the path is blocked or unobserved. The observer uses the opt-in Gazebo
+ground-truth topic only for evaluation. It reports measured path length, matched
+XY errors for wheel odometry and SLAM, and the distance between loop entry and
+return. It checks that the robot actually traversed both sides of the loop and
+re-entered the main hall; a waypoint count alone does not establish that.
+Interrupt the observer or let its wall timeout expire to report a partial run.
+
+The corridor preset uses a 1,600 × 400 grid at 0.08 m/cell, with origin
+`(-14, -14)` and coverage through `(114, 18)` in `map`. The original room
+retains 400 × 400 at 0.05 m/cell, origin `(-10, -10)`. The SLAM adapter accepts
+`map_resolution`, `map_width`, `map_height`, `map_origin_x`, and `map_origin_y`
+as ROS parameters when running the node standalone. The broad map costs 640 kB
+per occupancy message; large maps compute the scan-matching distance field
+around the predicted scan footprint instead of over the entire grid each update.
+
+In one Harmonic run the robot traveled **153.45 m**, reached x = **99.77 m**,
+and completed **5/5** checkpoints. At the end of the outbound straight, SLAM
+was **7.04 m** off in XY while wheel odometry was within **0.01 m** of Gazebo.
+Over **524** time-matched samples, XY RMSE was **5.78 m** for SLAM and **6.23 m**
+for odometry. The entry and return were **0.07 m** apart in Gazebo versus
+**1.47 m** in SLAM and **14.88 m** in wheel odometry. This is a physical loop
+traversal, not SLAM loop closure. Similar scans along the straight make
+longitudinal position weakly constrained, and the baseline does not globally
+correct drift when it revisits the junction. RViz also reported scan-visualization
+queue drops at the accelerated simulation rate while the map continued to update.
+
 ### Save a map and localize
 
 After the demo has explored the arena, save its map from another terminal
@@ -84,7 +135,7 @@ external node own `map` → `odom`. Do not run mapping and localization
 publishers at the same time.
 
 Both baselines use wheel odometry and local correlative scan matching. SLAM
-builds a fixed-size 20 × 20 m occupancy grid; it has no loop closure. Localization
+builds a fixed-size occupancy grid; it has no loop closure. Localization
 needs a nearby initial guess and has no global recovery or covariance estimate.
 Neither estimator consumes Gazebo ground truth.
 
@@ -94,6 +145,7 @@ Neither estimator consumes Gazebo ground truth.
 colcon test --packages-select robot_lidar_sim
 colcon test-result --verbose
 gz sdf -k worlds/indoor.sdf
+gz sdf -k worlds/corridor.sdf
 gz sdf -k models/lidar_bot.urdf
 
 # With a freshly launched SLAM simulation and drive_demo off:

@@ -12,6 +12,7 @@ def _nodes(context):
     share = Path(get_package_share_directory('robot_lidar_sim'))
     gz_share = Path(get_package_share_directory('ros_gz_sim'))
     mode = LaunchConfiguration('mode').perform(context)
+    world_name = LaunchConfiguration('world').perform(context)
     map_path = LaunchConfiguration('map').perform(context)
     if mode == 'localization':
         path = Path(map_path).expanduser().resolve()
@@ -24,7 +25,11 @@ def _nodes(context):
 
     sim_time = {'use_sim_time': True}
     urdf = share / 'models/lidar_bot.urdf'
-    world = share / 'worlds/indoor.sdf'
+    world = share / 'worlds' / f'{world_name}.sdf'
+    gz_clock = f'/world/{world_name}/clock'
+    bridges = [f'{gz_clock}@rosgraph_msgs/msg/Clock[gz.msgs.Clock']
+    if enabled('evaluation'):
+        bridges.append('/evaluation/ground_truth@nav_msgs/msg/Odometry[gz.msgs.Odometry')
     server_only = '' if enabled('gui') else '-s --headless-rendering '
     actions = [
         IncludeLaunchDescription(
@@ -32,15 +37,19 @@ def _nodes(context):
             launch_arguments={'gz_args': f'-r -v 3 {server_only}"{world}"'}.items(),
         ),
         Node(package='ros_gz_sim', executable='create', output='screen',
-             arguments=['-world', 'indoor', '-file', str(urdf), '-name', 'lidar_bot',
+             arguments=['-world', world_name, '-file', str(urdf), '-name', 'lidar_bot',
                         '-z', '0.14']),
         Node(package='robot_state_publisher', executable='robot_state_publisher',
              parameters=[sim_time, {'robot_description': urdf.read_text()}]),
         Node(package='ros_gz_bridge', executable='parameter_bridge',
              parameters=[{'config_file': str(share / 'config/bridge.yaml')}]),
+        Node(package='ros_gz_bridge', executable='parameter_bridge', name='clock_bridge',
+             arguments=bridges, remappings=[(gz_clock, '/clock')]),
     ]
     if mode == 'slam':
-        actions.append(Node(package='robot_lidar_sim', executable='slam', parameters=[sim_time]))
+        grid = ({'map_resolution': 0.08, 'map_width': 1600, 'map_height': 400,
+                 'map_origin_x': -14.0, 'map_origin_y': -14.0} if world_name == 'corridor' else {})
+        actions.append(Node(package='robot_lidar_sim', executable='slam', parameters=[sim_time, grid]))
     elif mode == 'localization':
         actions.extend([
             Node(package='nav2_map_server', executable='map_server', name='map_server',
@@ -53,10 +62,10 @@ def _nodes(context):
     if enabled('rviz'):
         frame = 'odom' if mode == 'sim' else 'map'
         actions.append(Node(package='rviz2', executable='rviz2', parameters=[sim_time],
-                            arguments=['-d', str(share / 'rviz/indoor.rviz'), '-f', frame]))
+                            arguments=['-d', str(share / 'rviz' / f'{world_name}.rviz'), '-f', frame]))
     if enabled('drive_demo'):
         actions.append(Node(package='robot_lidar_sim', executable='drive_demo',
-                            parameters=[sim_time], output='screen'))
+                            parameters=[sim_time, {'route': world_name}], output='screen'))
     return actions
 
 
@@ -65,9 +74,12 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('mode', default_value='slam',
                               choices=['slam', 'localization', 'sim']),
+        DeclareLaunchArgument('world', default_value='indoor', choices=['indoor', 'corridor']),
         DeclareLaunchArgument('map', default_value='', description='Saved map YAML for localization'),
         DeclareLaunchArgument('gui', default_value='true', choices=boolean),
         DeclareLaunchArgument('rviz', default_value='true', choices=boolean),
         DeclareLaunchArgument('drive_demo', default_value='false', choices=boolean),
+        DeclareLaunchArgument('evaluation', default_value='false', choices=boolean,
+                              description='Expose Gazebo ground truth on an evaluation-only topic'),
         OpaqueFunction(function=_nodes),
     ])

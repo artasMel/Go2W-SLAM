@@ -1,6 +1,7 @@
 """Grid representation, ray integration and bounded local scan matching."""
 
 import itertools
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,6 +23,16 @@ class Grid:
         h, w = self.cells.shape
         x, y = indices.T
         return (0 <= x) & (x < w) & (0 <= y) & (y < h)
+
+    def window(self, x, y, radius):
+        """Return a cell-aligned view containing the requested neighborhood."""
+        column, row = self.indices(np.array([x, y]))
+        span = math.ceil(radius / self.resolution) + 1
+        h, w = self.cells.shape
+        left, right = np.clip((column - span, column + span + 1), 0, w)
+        bottom, top = np.clip((row - span, row + span + 1), 0, h)
+        origin = self.origin @ Pose2(left * self.resolution, bottom * self.resolution)
+        return Grid(self.resolution, origin, self.cells[bottom:top, left:right])
 
 
 def _line(start, end):
@@ -45,9 +56,12 @@ def _line(start, end):
 
 
 class OccupancyMapper:
-    def __init__(self, resolution=0.05, size=400):
-        half = resolution * size / 2.0
-        self.grid = Grid(resolution, Pose2(-half, -half), np.full((size, size), -1, np.int8))
+    def __init__(self, resolution=0.05, width=400, height=400, origin=Pose2(-10, -10)):
+        if not math.isfinite(resolution) or resolution <= 0 or width <= 0 or height <= 0:
+            raise ValueError('Grid dimensions and resolution must be positive')
+        if width * height > 4_000_000 or not all(map(math.isfinite, (origin.x, origin.y, origin.yaw))):
+            raise ValueError('Grid needs a finite origin and at most 4,000,000 cells')
+        self.grid = Grid(resolution, origin, np.full((height, width), -1, np.int8))
         self._evidence = np.zeros_like(self.grid.cells)
 
     def integrate(self, map_from_laser, points, hits):
