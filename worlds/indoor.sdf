@@ -1,0 +1,87 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="indoor">
+    <physics name="indoor_physics" type="ignored">
+      <max_step_size>0.004</max_step_size><real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <scene><ambient>0.68 0.68 0.68 1</ambient><background>0.86 0.9 0.95 1</background><grid>false</grid></scene>
+    <light name="ceiling" type="directional">
+      <pose>0 0 7 0 0 0</pose><cast_shadows>true</cast_shadows>
+      <diffuse>0.85 0.84 0.82 1</diffuse><direction>-0.35 0.22 -1</direction>
+    </light>
+    <model name="floor">
+      <static>true</static><pose>0 0 -0.07 0 0 0</pose>
+      <link name="floor">
+        <collision name="collision"><geometry><box><size>12 10 0.14</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>12 10 0.14</size></box></geometry>
+          <material><ambient>0.60 0.63 0.69 1</ambient><diffuse>0.65 0.69 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="arena">
+      <static>true</static>
+      <link name="north">
+        <pose>0 3 0.33 0 0 0</pose>
+        <collision name="collision"><geometry><box><size>8.2 0.16 0.66</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>8.2 0.16 0.66</size></box></geometry>
+          <material><ambient>0.12 0.27 0.35 1</ambient><diffuse>0.18 0.40 0.49 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="south">
+        <pose>0 -3 0.33 0 0 0</pose>
+        <collision name="collision"><geometry><box><size>8.2 0.16 0.66</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>8.2 0.16 0.66</size></box></geometry>
+          <material><ambient>0.12 0.27 0.35 1</ambient><diffuse>0.18 0.40 0.49 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="east">
+        <pose>4 0 0.33 0 0 0</pose>
+        <collision name="collision"><geometry><box><size>0.16 5.84 0.66</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.16 5.84 0.66</size></box></geometry>
+          <material><ambient>0.12 0.27 0.35 1</ambient><diffuse>0.18 0.40 0.49 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="west">
+        <pose>-4 0 0.33 0 0 0</pose>
+        <collision name="collision"><geometry><box><size>0.16 5.84 0.66</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.16 5.84 0.66</size></box></geometry>
+          <material><ambient>0.12 0.27 0.35 1</ambient><diffuse>0.18 0.40 0.49 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="shelf">
+        <pose>-2.9 0.7 0.32 0 0 0</pose>
+        <collision name="collision"><geometry><box><size>0.60 2.4 0.64</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.60 2.4 0.64</size></box></geometry>
+          <material><ambient>0.20 0.42 0.43 1</ambient><diffuse>0.29 0.62 0.62 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="partition">
+        <pose>0.1 2.25 0.29 0 0 0</pose>
+        <collision name="collision"><geometry><box><size>2.3 0.18 0.58</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>2.3 0.18 0.58</size></box></geometry>
+          <material><ambient>0.37 0.30 0.17 1</ambient><diffuse>0.65 0.51 0.26 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="crate">
+        <pose>2.8 -1.65 0.28 0 0 0.28</pose>
+        <collision name="collision"><geometry><box><size>0.85 0.60 0.56</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.85 0.60 0.56</size></box></geometry>
+          <material><ambient>0.52 0.26 0.14 1</ambient><diffuse>0.78 0.39 0.22 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="pillar">
+        <pose>2.6 1.65 0.34 0 0 0</pose>
+        <collision name="collision"><geometry><cylinder><radius>0.32</radius><length>0.68</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.32</radius><length>0.68</length></cylinder></geometry>
+          <material><ambient>0.25 0.37 0.25 1</ambient><diffuse>0.41 0.63 0.40 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>
